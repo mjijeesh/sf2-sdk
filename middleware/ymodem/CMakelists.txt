@@ -1,0 +1,12 @@
+add_library(ymodem STATIC
+    ymodem.c
+)
+
+target_include_directories(ymodem PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(ymodem PUBLIC
+    sf2_cpu_flags
+    sf2_drivers
+)

@@ -1,0 +1,7 @@
+# Normalize all text files to LF in the repo and working tree
+* text=auto eol=lf
+
+# Keep Windows batch/PowerShell scripts as CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

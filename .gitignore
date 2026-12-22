@@ -1,0 +1,39 @@
+# CMake & Ninja build directories
+build/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+*.ninja
+.ninja_deps
+.ninja_log
+
+# Compiled firmware artifacts
+*.elf
+*.bin
+*.hex
+*.lst
+*.map
+*.o
+*.obj
+*.a
+*.d
+
+# Generated GDB scripts
+*.gdb
+
+# IDE folders
+.vscode/
+.idea/
+
+
+# Libero SoC temporary logs & generated project directories
+*.log
+*.prjx
+*.stp
+*.ppd
+component/
+designer/
+synthesis/
+simulation/
+tooldata/

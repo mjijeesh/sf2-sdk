@@ -1,0 +1,6 @@
+target extended-remote :@SF2_GDB_PORT@
+monitor reset halt
+load
+monitor reset halt
+thbreak main
+continue

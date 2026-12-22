@@ -1,0 +1,65 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "m2s010-esram",
+      "displayName": "M2S010 Maker Board (Debug in eSRAM)",
+      "binaryDir": "${sourceDir}/build/m2s010-esram",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi.cmake",
+        "BOARD": "m2s010_maker",
+        "LINKER_TARGET": "esram"
+      }
+    },
+    {
+      "name": "m2s010-envm",
+      "displayName": "M2S010 Maker Board (Flash to eNVM)",
+      "binaryDir": "${sourceDir}/build/m2s010-envm",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi.cmake",
+        "BOARD": "m2s010_maker",
+        "LINKER_TARGET": "envm"
+      }
+    },
+    {
+      "name": "m2s090-esram",
+      "displayName": "M2S090 Eval Kit (Debug in eSRAM)",
+      "binaryDir": "${sourceDir}/build/m2s090-esram",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi.cmake",
+        "BOARD": "m2s090_eval",
+        "LINKER_TARGET": "esram"
+      }
+    },
+    {
+      "name": "m2s090-envm",
+      "displayName": "M2S090 Eval Kit (Flash to eNVM)",
+      "binaryDir": "${sourceDir}/build/m2s090-envm",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi.cmake",
+        "BOARD": "m2s090_eval",
+        "LINKER_TARGET": "envm"
+      }
+    },
+    {
+      "name": "m2s025-esram",
+      "displayName": "M2S025 Creative Board (Debug in eSRAM)",
+      "binaryDir": "${sourceDir}/build/m2s025-esram",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi.cmake",
+        "BOARD": "m2s025_creative",
+        "LINKER_TARGET": "esram"
+      }
+    },
+    {
+      "name": "m2s025-envm",
+      "displayName": "M2S025 Creative Board (Flash to eNVM)",
+      "binaryDir": "${sourceDir}/build/m2s025-envm",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi.cmake",
+        "BOARD": "m2s025_creative",
+        "LINKER_TARGET": "envm"
+      }
+    }
+  ]
+}

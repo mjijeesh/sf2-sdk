@@ -1,0 +1,12 @@
+add_library(spi_flash STATIC
+    spi_flash.c
+)
+
+target_include_directories(spi_flash PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(spi_flash PUBLIC
+    sf2_cpu_flags
+    sf2_drivers
+)

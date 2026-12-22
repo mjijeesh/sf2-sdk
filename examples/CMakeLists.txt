@@ -1,0 +1,5 @@
+add_subdirectory(01_blinky)
+add_subdirectory(02_uart_hello)
+add_subdirectory(03_spi_loopback)
+add_subdirectory(04_spi_flash_cli)
+add_subdirectory(05_ymodem_flash)

@@ -25,6 +25,7 @@ target_include_directories(sf2_drivers PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/hal/CortexM3
     ${CMAKE_CURRENT_SOURCE_DIR}/hal/GNU
     ${CMAKE_CURRENT_SOURCE_DIR}/mss/mss_gpio
+     ${CMAKE_CURRENT_SOURCE_DIR}/mss/mss_timer
     ${CMAKE_CURRENT_SOURCE_DIR}/mss/mss_uart
     ${CMAKE_CURRENT_SOURCE_DIR}/mss/mss_spi
     ${CMAKE_CURRENT_SOURCE_DIR}/mss/mss_i2c

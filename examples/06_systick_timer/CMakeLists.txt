@@ -1,0 +1,1 @@
+add_sf2_example(07_systick_timer main.c)

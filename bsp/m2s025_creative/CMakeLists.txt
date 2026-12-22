@@ -11,6 +11,9 @@ target_include_directories(bsp_config INTERFACE
 
 set(BOARD_OPENOCD_CFG "board/microsemi-cortex-m3.cfg" CACHE STRING "OpenOCD config for m2s025_creative" FORCE)
 set(BOARD_OPENOCD_DEVICE "M2S025" CACHE STRING "SmartFusion2 device name for OpenOCD" FORCE)
+set(BOARD_FPGA_TCL "${CMAKE_CURRENT_SOURCE_DIR}/fpga/create_design.tcl"
+    CACHE FILEPATH "Libero TCL script for ${BOARD}" FORCE)
+
 
 if(LINKER_TARGET STREQUAL "envm")
     set(LD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/debug-in-microsemi-smartfusion2-envm.ld")

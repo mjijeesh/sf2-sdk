@@ -34,6 +34,7 @@ target_link_options(sf2_cpu_flags INTERFACE
 add_subdirectory(drivers)
 add_subdirectory(bsp)
 
+include(cmake/microchip_tools.cmake)   # <-- Must run BEFORE sf2_helpers.cmake
 # Include helpers AFTER bsp so BOARD_OPENOCD_DEVICE is already set by the active board
 include(cmake/sf2_helpers.cmake)
 

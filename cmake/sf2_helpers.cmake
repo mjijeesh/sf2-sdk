@@ -96,3 +96,20 @@ function(add_sf2_example APP_NAME)
         VERBATIM
     )
 endfunction()
+
+if(LIBERO_EXE AND EXISTS "${BOARD_FPGA_TCL}")
+    set(_FPGA_WORK_DIR "${CMAKE_BINARY_DIR}/fpga_project")
+    file(MAKE_DIRECTORY "${_FPGA_WORK_DIR}")
+
+    add_custom_target(fpga-gen
+        COMMAND ${LIBERO_EXE}
+                "SCRIPT:${BOARD_FPGA_TCL}"
+                "SCRIPT_ARGS:${_FPGA_WORK_DIR}"
+        WORKING_DIRECTORY "${_FPGA_WORK_DIR}"
+        COMMENT "Generating Libero FPGA design for ${BOARD} from ${BOARD_FPGA_TCL}..."
+        USES_TERMINAL
+        VERBATIM
+    )
+endif()
+
+

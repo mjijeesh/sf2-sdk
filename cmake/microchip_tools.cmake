@@ -1,0 +1,6 @@
+set(LIBERO_DIR "C:/Microchip/Libero_SoC_2025.2/Libero_SoC/Designer/bin" CACHE PATH "Path to Libero SoC bin directory")
+if(LIBERO_DIR)
+    set(LIBERO_EXE "${LIBERO_DIR}/libero${EXE_SUFFIX}" CACHE FILEPATH "Path to Libero executable")
+else()
+    set(LIBERO_EXE "libero${EXE_SUFFIX}" CACHE FILEPATH "Path to Libero executable")
+endif()

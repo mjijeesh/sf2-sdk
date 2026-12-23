@@ -1,4 +1,141 @@
+# ==============================================================================
+# SmartFusion2 SDK - Middleware CMakeLists.txt
+# ==============================================================================
+# Registers shared hardware middleware libraries, verifies/fetches the pinned
+# LVGL v9.6.1 Git submodule (`middleware/lvgl`), and defines the per-application
+# LVGL builder (`sf2_target_use_lvgl`) so each GUI example compiles LVGL against
+# its own isolated `lv_conf.h` and `lvgl_port_config.h`.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Standard SDK Middleware Modules
+# ------------------------------------------------------------------------------
 add_subdirectory(spi_flash)
 add_subdirectory(ymodem)
 add_subdirectory(lcd_touch)
 
+# ------------------------------------------------------------------------------
+# 2. LVGL v9 Git Submodule Verification & Auto-Initialization
+# ------------------------------------------------------------------------------
+# If the repository was cloned without `--recurse-submodules`, `middleware/lvgl`
+# will be empty and `file(GLOB_RECURSE ...)` below would silently match 0 files.
+# Attempt an automatic `git submodule update --init` first, or fail clearly.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/lvgl/lvgl.h")
+    find_package(Git QUIET)
+    if(GIT_EXECUTABLE AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
+        message(STATUS "LVGL submodule missing - running 'git submodule update --init --recursive middleware/lvgl'...")
+        execute_process(
+            COMMAND ${GIT_EXECUTABLE} submodule update --init --recursive middleware/lvgl
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+            RESULT_VARIABLE _LVGL_SUBMOD_RES
+        )
+    endif()
+
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/lvgl/lvgl.h")
+        message(FATAL_ERROR
+            "LVGL sources not found at '${CMAKE_CURRENT_SOURCE_DIR}/lvgl'.\n"
+            "Initialize the pinned LVGL v9.6.1 Git submodule by running:\n"
+            "  git submodule update --init --recursive")
+    endif()
+endif()
+
+# ------------------------------------------------------------------------------
+# 3. LVGL v9 Core Source Discovery
+# ------------------------------------------------------------------------------
+# Collect pure-C LVGL core sources directly instead of invoking LVGL's upstream
+# CMakeLists.txt. This avoids enabling a C++ linker pipeline or pulling in heavy
+# desktop/ThorVG components that exceed the M2S025's 256 KB eNVM budget.
+file(GLOB_RECURSE _SF2_LVGL_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/lvgl/src/*.c"
+)
+
+set(SF2_LVGL_SOURCES  "${_SF2_LVGL_SOURCES}"                  CACHE INTERNAL "LVGL v9 core C sources")
+set(SF2_LVGL_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/lvgl"      CACHE INTERNAL "LVGL v9 root directory")
+set(SF2_LVGL_PORT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lvgl_port" CACHE INTERNAL "SmartFusion2 LVGL port directory")
+
+# ------------------------------------------------------------------------------
+# 4. Helper Function: sf2_target_use_lvgl(<APP_TARGET> [CONFIG_DIR <path>])
+# ------------------------------------------------------------------------------
+# Builds a dedicated `<APP_TARGET>_lvgl` static archive using the application's
+# private `lv_conf.h` and attaches the SmartFusion2 display, SysTick, and input
+# port sources (`lvgl_port_*.c`) directly to `<APP_TARGET>`.
+#
+# Parameters:
+#   APP_TARGET : Name of the executable target created via `add_sf2_example()`.
+#   CONFIG_DIR : Optional path to folder containing `lv_conf.h` and
+#                `lvgl_port_config.h` (defaults to `${CMAKE_CURRENT_SOURCE_DIR}/config`).
+# ------------------------------------------------------------------------------
+function(sf2_target_use_lvgl APP_TARGET)
+    cmake_parse_arguments(ARG "" "CONFIG_DIR" "" ${ARGN})
+
+    if(NOT ARG_CONFIG_DIR)
+        set(ARG_CONFIG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/config")
+    endif()
+
+    # Validate required per-application configuration headers early at configure time
+    if(NOT EXISTS "${ARG_CONFIG_DIR}/lv_conf.h")
+        message(FATAL_ERROR
+            "sf2_target_use_lvgl(${APP_TARGET}): Missing '${ARG_CONFIG_DIR}/lv_conf.h'")
+    endif()
+    if(NOT EXISTS "${ARG_CONFIG_DIR}/lvgl_port_config.h")
+        message(FATAL_ERROR
+            "sf2_target_use_lvgl(${APP_TARGET}): Missing '${ARG_CONFIG_DIR}/lvgl_port_config.h'")
+    endif()
+
+    set(_LVGL_LIB "${APP_TARGET}_lvgl")
+
+    # EXCLUDE_FROM_ALL ensures Ninja only compiles LVGL instances for targets being built
+    add_library(${_LVGL_LIB} STATIC EXCLUDE_FROM_ALL
+        ${SF2_LVGL_SOURCES}
+    )
+
+    # Force full recompilation of this app's LVGL objects whenever its lv_conf.h changes
+    set_source_files_properties(${SF2_LVGL_SOURCES} PROPERTIES
+        OBJECT_DEPENDS "${ARG_CONFIG_DIR}/lv_conf.h"
+    )
+
+    # CRITICAL: Inherit Cortex-M3 Thumb-2 flags (-mcpu=cortex-m3 -mthumb -mfloat-abi=soft).
+    # Without this, arm-none-eabi-gcc defaults to 32-bit ARMv4T instructions and HardFaults.
+    target_link_libraries(${_LVGL_LIB} PRIVATE
+        sf2_cpu_flags
+    )
+
+    # Allow `#include "lv_conf.h"` resolution via include path and bypass Kconfig defaults
+    target_compile_definitions(${_LVGL_LIB} PUBLIC
+        LV_CONF_INCLUDE_SIMPLE
+        LV_KCONFIG_IGNORE
+    )
+
+    # Place ARG_CONFIG_DIR first so this target strictly resolves its own lv_conf.h
+    target_include_directories(${_LVGL_LIB} PUBLIC
+        "${ARG_CONFIG_DIR}"
+        "${SF2_LVGL_DIR}"
+        "${SF2_LVGL_DIR}/include"
+    )
+
+    # Optimize LVGL core for size (-Os) and emit per-function/per-data sections so
+    # `-Wl,--gc-sections` strips disabled widgets and unused renderers at link time.
+    target_compile_options(${_LVGL_LIB} PRIVATE
+        -Os
+        -ffunction-sections
+        -fdata-sections
+    )
+
+    # Compile lvgl_port sources directly into the executable (rather than a static
+    # archive) so `SysTick_Handler` reliably overrides the weak startup ISR vector.
+    target_sources(${APP_TARGET} PRIVATE
+        "${SF2_LVGL_PORT_DIR}/src/lvgl_port_tick.c"
+        "${SF2_LVGL_PORT_DIR}/src/lvgl_port_disp.c"
+        "${SF2_LVGL_PORT_DIR}/src/lvgl_port_indev.c"
+    )
+
+    target_include_directories(${APP_TARGET} PRIVATE
+        "${ARG_CONFIG_DIR}"
+        "${SF2_LVGL_PORT_DIR}/include"
+    )
+
+    target_link_libraries(${APP_TARGET} PRIVATE
+        lcd_touch
+        ${_LVGL_LIB}
+    )
+endfunction()

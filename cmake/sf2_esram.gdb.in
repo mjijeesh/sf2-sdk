@@ -1,8 +1,28 @@
+# ==============================================================================
+# SmartFusion2 SDK - GDB Initialization Script for eSRAM Builds (sf2_esram.gdb.in)
+# ==============================================================================
+# Configured by CMake into `${CMAKE_BINARY_DIR}/sf2_esram.gdb`.
+# Used when `LINKER_TARGET` is `esram` (fast volatile RAM-only debugging at
+# 0x20000000 without wearing or waiting on eNVM flash erase/write cycles).
+# ==============================================================================
+
+# 1. Connect to the local OpenOCD GDB server started via `--target openocd`
 target extended-remote :@SF2_GDB_PORT@
+
+# 2. Reset and halt the Cortex-M3 core (prevents stale eNVM firmware from running)
 monitor reset halt
+
+# 3. Write code, rodata, and initialized data directly into 64 KB eSRAM (0x20000000)
 load
+
+# 4. Manually bootstrap the Cortex-M3 registers from the RAM vector table:
+#    - 0x20000000 holds the initial Main Stack Pointer (_estack)
+#    - 0x20000004 holds the Reset_Handler entry address (Thumb bit 0 set)
+#    - 0xE000ED08 is Cortex-M3 SCB->VTOR (Vector Table Offset Register)
 set $sp = *(unsigned int *)0x20000000
 set $pc = *(unsigned int *)0x20000004
 set *(unsigned int *)0xE000ED08 = 0x20000000
+
+# 5. Set a breakpoint at `main()` and execute startup initialization
 break main
 continue

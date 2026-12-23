@@ -1,6 +1,25 @@
+# ==============================================================================
+# SmartFusion2 SDK - GDB Initialization Script for eNVM Builds (sf2_envm.gdb.in)
+# ==============================================================================
+# Configured by CMake into `${CMAKE_BINARY_DIR}/sf2_envm.gdb`.
+# Used when `LINKER_TARGET` is `envm` (non-volatile flash at 0x60000000 mirrored
+# to boot address 0x00000000).
+# ==============================================================================
+
+# 1. Connect to the local OpenOCD GDB server started via `--target openocd`
 target extended-remote :@SF2_GDB_PORT@
+
+# 2. Halt the Cortex-M3 core cleanly before programming
 monitor reset halt
+
+# 3. Program ELF load sections into SmartFusion2 eNVM
 load
+
+# 4. Reset the MSS so hardware fetches initial SP (0x00000000) and Reset_Handler (0x00000004)
 monitor reset halt
+
+# 5. Place a temporary hardware breakpoint at `main()` (eNVM requires HW breakpoints)
 thbreak main
+
+# 6. Run through `Reset_Handler` and `SystemInit()` and halt at the start of `main()`
 continue

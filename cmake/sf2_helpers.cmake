@@ -43,53 +43,31 @@ configure_file("${_GDB_TEMPLATE}" "${_GDB_SCRIPT}" @ONLY)
 # ------------------------------------------------------------------------------
 # 3. OpenOCD JTAG Server & Standalone eNVM Flasher Targets
 # ------------------------------------------------------------------------------
-if(OPENOCD_EXE)
-    # Usage: cmake --build <build_dir> --target openocd
-    add_custom_target(openocd
-        COMMAND ${OPENOCD_EXE}
-                -c "set DEVICE ${BOARD_OPENOCD_DEVICE}"
-                -f "${BOARD_OPENOCD_CFG}"
-                -c "gdb_port ${SF2_GDB_PORT}"
-        COMMENT "Starting OpenOCD for ${BOARD_OPENOCD_DEVICE} (${BOARD}) on port ${SF2_GDB_PORT}"
-        USES_TERMINAL
-        VERBATIM
-    )
-
-    # Usage: cmake --build <build_dir> --target flash-envm
-    if(LINKER_TARGET STREQUAL "envm")
-        set(_TARGET_BIN "$<TARGET_FILE_DIR:${DEBUG_APP}>/${DEBUG_APP}.bin")
-        add_custom_target(flash-envm
-            DEPENDS ${DEBUG_APP}
+if(OPENOCD_EXE AND LINKER_TARGET STREQUAL "envm")
+        add_custom_target(flash-${APP_NAME}
+            DEPENDS ${APP_NAME}
             COMMAND ${OPENOCD_EXE}
                     -c "set DEVICE ${BOARD_OPENOCD_DEVICE}"
                     -f "${BOARD_OPENOCD_CFG}"
                     -c "init"
                     -c "reset halt"
-                    -c "flash write_image erase ${_TARGET_BIN} 0x60000000 bin"
-                    -c "verify_image ${_TARGET_BIN} 0x60000000 bin"
+                    -c "flash write_image erase ${_BIN_FILE} 0x60000000 bin"
+                    -c "verify_image ${_BIN_FILE} 0x60000000 bin"
                     -c "reset run"
                     -c "shutdown"
-            COMMENT "Programming ${DEBUG_APP}.bin into ${BOARD_OPENOCD_DEVICE} eNVM (0x60000000)"
+            COMMENT "Flashing ${APP_NAME}.bin into ${BOARD_OPENOCD_DEVICE} eNVM (0x60000000)"
             USES_TERMINAL
             VERBATIM
         )
-    else()
-        # Guard against accidentally flashing an eSRAM-linked image to eNVM address 0x60000000
-        add_custom_target(flash-envm
-            COMMAND ${CMAKE_COMMAND} -E echo
-                "ERROR: flash-envm requires LINKER_TARGET=envm (current: ${LINKER_TARGET}). Configure with an '-envm' preset."
-            COMMAND ${CMAKE_COMMAND} -E false
-            VERBATIM
-        )
     endif()
-endif()
+
 
 # ------------------------------------------------------------------------------
 # 4. Interactive Cross-Platform GDB Debug Target
 # ------------------------------------------------------------------------------
 # Requires `openocd` running in a separate terminal.
 # Usage: cmake --build <build_dir> --target debug
-if(GDB_EXE)
+if(GDB_EXE AND TARGET ${DEBUG_APP})
     add_custom_target(debug
         DEPENDS ${DEBUG_APP} "${_GDB_SCRIPT}"
         COMMAND ${GDB_EXE} -q $<TARGET_FILE:${DEBUG_APP}> -x "${_GDB_SCRIPT}"

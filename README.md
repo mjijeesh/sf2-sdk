@@ -27,9 +27,10 @@ sf2-sdk/
 ├── .gitmodules                     # Tracks upstream LVGL v9.6.1 submodule at middleware/lvgl
 ├── CMakeLists.txt                  # Top-level CMake configuration & Cortex-M3 flags (`sf2_cpu_flags`)
 ├── CMakePresets.json               # Preconfigured eSRAM and eNVM build presets per board
+├── Makefile                        # Cross-platform shortcuts for configure, build, openocd, gdb & flash
 ├── cmake/
 │   ├── microchip_tools.cmake       # SoftConsole ARM GCC, OpenOCD & Libero SoC path discovery
-│   ├── sf2_helpers.cmake           # `add_sf2_example`, `openocd`, `debug`, `flash-envm`, `fpga-gen`
+│   ├── sf2_helpers.cmake           # `add_sf2_example`, `flash-<app>`, `openocd`, `debug`, `fpga-gen`
 │   ├── sf2_envm.gdb.in             # GDB startup script template for eNVM hardware debugging
 │   └── sf2_esram.gdb.in            # GDB startup script template for volatile eSRAM debugging
 ├── docs/
@@ -74,7 +75,7 @@ Upstream **LVGL (`v9.6.1`)** is linked as a Git submodule at `middleware/lvgl` r
 
 Pass `--recurse-submodules` (and optionally `--shallow-submodules` to avoid downloading LVGL's multi-year commit history):
 
-```powershell
+```bash
 git clone --recurse-submodules --shallow-submodules https://github.com/<your-org>/sf2-sdk.git
 cd sf2-sdk
 ```
@@ -83,24 +84,24 @@ cd sf2-sdk
 
 If you already cloned `sf2-sdk` without `--recurse-submodules`, fetch the pinned submodule manually (note that `middleware/CMakeLists.txt` will also attempt to run this automatically during CMake configuration):
 
-```powershell
+```bash
 git submodule update --init --recursive
 ```
 
 ### Switching Branches or Upgrading LVGL
 
 * **Switching branches cleanly when submodule states differ:**
-  ```powershell
+  ```bash
   git switch --recurse-submodules main
   ```
 * **Checking current submodule commit & tag:**
-  ```powershell
+  ```bash
   git submodule status
   # Expected:  a57f5f688... middleware/lvgl (v9.6.1)
   ```
   *(Note: Inside `middleware/lvgl`, Git operates in `detached HEAD` state at tag `v9.6.1` by design so the parent repository pins an immutable commit hash.)*
 * **Upgrading LVGL to a newer tag in the future:**
-  ```powershell
+  ```bash
   git -C middleware/lvgl fetch --tags
   git -C middleware/lvgl checkout v9.6.2
   git add middleware/lvgl
@@ -111,79 +112,191 @@ git submodule update --init --recursive
 
 ## Prerequisites
 
-Install the following tools on Windows or Linux (all compiler and JTAG utilities are bundled with **Microchip SoftConsole v2021.1+**):
+Install the following tools on Linux, macOS, or Windows (all compiler and JTAG utilities are bundled with **Microchip SoftConsole v2021.1+**):
 
 1. **Git:** Required for cloning and submodule initialization.
-2. **ARM Bare-Metal GNU Toolchain:** `arm-none-eabi-gcc`, `arm-none-eabi-gdb`, `arm-none-eabi-objcopy`, `arm-none-eabi-objdump`, `arm-none-eabi-size` (default path: `C:/Microchip/SoftConsole-v2021.1/arm-none-eabi-gcc/bin`).
-3. **OpenOCD (Microsemi/Microchip Build):** Patched OpenOCD with FlashPro (`microsemi-flashpro`) JTAG support (default path: `C:/Microchip/SoftConsole-v2021.1/openocd/bin`).
+2. **ARM Bare-Metal GNU Toolchain:** `arm-none-eabi-gcc`, `arm-none-eabi-gdb`, `arm-none-eabi-objcopy`, `arm-none-eabi-objdump`, `arm-none-eabi-size` (default Windows path: `C:/Microchip/SoftConsole-v2021.1/arm-none-eabi-gcc/bin`).
+3. **OpenOCD (Microsemi/Microchip Build):** Patched OpenOCD with FlashPro (`microsemi-flashpro`) JTAG support (default Windows path: `C:/Microchip/SoftConsole-v2021.1/openocd/bin`).
 4. **CMake:** Version `3.21` or newer.
 5. **Ninja:** High-speed build generator (`ninja`).
-6. **Microchip Libero SoC *(Optional)*:** Required only if regenerating the FPGA fabric bitstream via `--target fpga-gen` (default path: `C:/Microchip/Libero_SoC_2025.2/Libero_SoC/Designer/bin`).
+6. **GNU Make *(Optional)*:** For the cross-platform `Makefile` shortcuts (Linux, macOS, WSL, or Git Bash/MSYS2).
+7. **Microchip Libero SoC *(Optional)*:** Required only if regenerating the FPGA fabric bitstream via `--target fpga-gen` (default Windows path: `C:/Microchip/Libero_SoC_2025.2/Libero_SoC/Designer/bin`).
 
 > **Custom Tool Paths:** Override `TOOLCHAIN_DIR`, `OPENOCD_DIR`, or `LIBERO_DIR` on the CMake command line or in a local `CMakeUserPresets.json` without editing tracked files.
 
 ---
 
-## Quick Start: Configure, Build, Flash & Debug
+## Building, Debugging, and Flashing Workflows
 
-### 1. Configure a Build Preset
+All three workflows below target the same underlying CMake targets (`bsp`, `sf2_drivers`, `lcd_touch`, per-app LVGL static libraries, and `<APP>.elf`/`.bin`/`.hex`/`.lst`). Keep separate build directories for `esram` and `envm` so linker scripts, startup vectors, and cached variables do not collide.
 
-Choose a preset matching your board and desired memory profile:
-* **`*-esram` (e.g., `m2s025-esram`):** Links code and data into internal `64 KB` eSRAM (`0x20000000`). Ideal for small peripheral examples (`01`–`08`) and instant GDB load-and-run cycles.
-* **`*-envm` (e.g., `m2s025-envm`):** Links code and read-only assets into non-volatile `256 KB` eNVM (`0x60000000`, mirrored at `0x00000000`) while keeping `.data`, `.bss`, stack, and LVGL buffers in `64 KB` eSRAM. **Required for LVGL GUI examples (`09` and `10`)** and standalone power-on boot.
+### 1. Direct CMake (Without Presets)
 
-```powershell
-# Example A: Fast eSRAM debug setup for bare-metal LCD/Touch test
-cmake --preset m2s025-esram -DDEBUG_APP=08_lcd_touch_demo
+Use raw `cmake -S ... -B ...` when you want explicit control over every cache variable without relying on `CMakePresets.json`.
 
-# Example B: Size-optimized eNVM standalone setup for LVGL v9 Widgets Showcase
-cmake --preset m2s025-envm -DCMAKE_BUILD_TYPE=MinSizeRel -DDEBUG_APP=09_lvgl_widgets_demo
-```
+#### 1a. Configure (eSRAM Debug & eNVM Flash)
 
-### 2. Build a Specific Example (or All Examples)
-
-Every example produces `.elf`, `.bin`, `.hex`, `.map`, and an annotated source disassembly `.lst`, followed by a Berkeley section-size summary:
-
-```powershell
-# Build only the selected LVGL example (compiles its isolated <app>_lvgl archive)
-cmake --build build/m2s025-envm --target 09_lvgl_widgets_demo
-
-# Or build the touch-free SW2/SW3 keypad LVGL example in the same build folder
-cmake --build build/m2s025-envm --target 10_lvgl_keypad_demo
-```
-
-### 3. Program Standalone Firmware into eNVM (`flash-envm`)
-
-For `-envm` builds, write `${DEBUG_APP}.bin` permanently to SmartFusion2 eNVM (`0x60000000`), verify byte-for-byte integrity, and reset the board in a single command:
-
-```powershell
-cmake --build build/m2s025-envm --target flash-envm
-```
-
-### 4. Interactive Hardware Debugging (`openocd` + `debug`)
-
-To set breakpoints, inspect registers, or load an `-esram` image directly into RAM, open two terminals:
-
-* **Terminal 1 — Start the FlashPro OpenOCD GDB Server:**
-  ```powershell
-  cmake --build build/m2s025-esram --target openocd
+* **eSRAM (RAM load/debug):**
+  ```bash
+  cmake -S . -B build/manual-esram -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake \
+    -DBOARD=m2s025_creative \
+    -DLINKER_TARGET=esram \
+    -DCMAKE_BUILD_TYPE=Debug
+  ```
+* **eNVM (persistent flash / XIP):**
+  ```bash
+  cmake -S . -B build/manual-envm -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake \
+    -DBOARD=m2s025_creative \
+    -DLINKER_TARGET=envm \
+    -DCMAKE_BUILD_TYPE=MinSizeRel
   ```
 
-* **Terminal 2 — Launch `arm-none-eabi-gdb` and Halt at `main()`:**
-  ```powershell
-  cmake --build build/m2s025-esram --target debug
-  ```
+#### 1b. Build a Target App
 
-Open a serial monitor (PuTTY, Tera Term, or VS Code Serial Monitor) on the Creative Board's FTDI USB-UART COM port at **`115200 baud, 8-N-1`** to interact with CLIs and view runtime logs.
+```bash
+# Build any example (e.g., 01_blinky, 08_lcd_touch_demo, 09_lvgl_widgets_demo, 10_lvgl_keypad_demo)
+cmake --build build/manual-esram --target 01_blinky
+cmake --build build/manual-envm  --target 09_lvgl_widgets_demo
+```
 
-### 5. Regenerate the Libero SoC FPGA Project (`fpga-gen`)
+* **Expected output:** Ninja compiles `bsp`, `sf2_drivers`, middleware, and the app, then runs the post-build step to emit `<APP>.elf`, `<APP>.hex`, `<APP>.bin`, `<APP>.lst`, and a Berkeley `arm-none-eabi-size` summary (`text`, `data`, `bss`, `dec`, `hex`).
 
-If you need to rebuild or customize the SmartFusion2 MSS / FPGA fabric hardware design for the M2S025 Creative Board:
+#### 1c. Load & Debug from eSRAM (OpenOCD + GDB)
 
-```powershell
+Open two terminals:
+
+1. **Terminal 1 — Start OpenOCD GDB server:**
+   ```bash
+   cmake --build build/manual-esram --target openocd
+   ```
+   *Expected output:* OpenOCD initializes the FlashPro/JTAG probe for `M2S025` and listens on `gdb_port 3333`.
+2. **Terminal 2 — Launch GDB directly with the generated eSRAM script:**
+   ```bash
+   arm-none-eabi-gdb -q build/manual-esram/examples/01_blinky/01_blinky.elf \
+     -x build/manual-esram/sf2_esram.gdb
+   ```
+   *Expected output:* GDB connects to `:3333`, halts and loads the ELF into eSRAM (`0x20000000`), sets `SP`, `PC`, and `VTOR`, sets a breakpoint at `main`, and stops there.
+
+#### 1d. Flash Directly to eNVM
+
+With `LINKER_TARGET=envm`, use the per-app flash target (no `-DDEBUG_APP` override required):
+
+```bash
+cmake --build build/manual-envm --target flash-09_lvgl_widgets_demo
+```
+
+* **Expected output:** CMake ensures `09_lvgl_widgets_demo` is up to date, invokes OpenOCD to erase/write `09_lvgl_widgets_demo.bin` at `0x60000000`, verifies the image, resets the board, and exits.
+
+---
+
+### 2. CMake Presets
+
+`CMakePresets.json` standardizes build directories (`build/<board>-esram` and `build/<board>-envm`), the Ninja generator, and the ARM toolchain file.
+
+#### 2a. Configure
+
+```bash
+cmake --preset m2s025-esram
+cmake --preset m2s025-envm
+```
+
+* **Expected output:** `-- Configuring done` and `-- Generating done` writing into `build/m2s025-esram` or `build/m2s025-envm`. Pass `--fresh` when changing `BOARD` or resetting a stale cache.
+
+#### 2b. Build
+
+```bash
+cmake --build build/m2s025-esram --target 01_blinky
+cmake --build build/m2s025-envm  --target 10_lvgl_keypad_demo
+```
+
+* **Expected output:** Same `.elf`/`.bin`/`.hex`/`.lst` artifacts and Berkeley size table under `build/m2s025-<mem>/examples/<APP>/`.
+
+#### 2c. Load & Debug from eSRAM
+
+1. **Terminal 1:**
+   ```bash
+   cmake --build build/m2s025-esram --target openocd
+   ```
+2. **Terminal 2:**
+   ```bash
+   arm-none-eabi-gdb -q build/m2s025-esram/examples/01_blinky/01_blinky.elf \
+     -x build/m2s025-esram/sf2_esram.gdb
+   ```
+   *Expected output:* Same as Section 1c, with `sf2_esram.gdb` loaded from `build/m2s025-esram/`.
+
+#### 2d. Flash Directly to eNVM
+
+```bash
+cmake --build build/m2s025-envm --target flash-10_lvgl_keypad_demo
+```
+
+* **Expected output:** Builds `10_lvgl_keypad_demo`, flashes `10_lvgl_keypad_demo.bin` to `0x60000000`, verifies, and resets.
+
+---
+
+### 3. Top-Level `Makefile` (Recommended Daily Shortcuts)
+
+The root `Makefile` wraps the preset + build-dir mapping and launches `arm-none-eabi-gdb` directly against `sf2_<mem>.gdb` so any `BOARD` and `APP` can be built, debugged, or flashed identically on Linux, macOS, and Windows (Git Bash/WSL).
+
+#### 3a. Inspect Available Targets & Apps
+
+```bash
+make help
+make list-apps
+```
+
+* **Expected output:** Prints supported variables (`BOARD`, `APP`, `MEM`, `TYPE`, `PORT`, `FRESH`), targets, and the example folders under `examples/`.
+
+#### 3b. Configure & Build
+
+```bash
+make build BOARD=m2s025_creative APP=01_blinky MEM=esram
+make build BOARD=m2s025_creative APP=09_lvgl_widgets_demo MEM=envm TYPE=MinSizeRel
+```
+
+* **Expected output:** Configures the matching preset (`m2s025-esram` or `m2s025-envm`), builds `<APP>`, and prints the section size table.
+
+#### 3c. Load & Debug from eSRAM
+
+1. **Terminal 1:**
+   ```bash
+   make openocd BOARD=m2s025_creative MEM=esram PORT=3333
+   ```
+2. **Terminal 2:**
+   ```bash
+   make gdb BOARD=m2s025_creative APP=01_blinky MEM=esram
+   ```
+   *Expected output:* `make gdb` builds the ELF if needed, verifies `build/m2s025-esram/sf2_esram.gdb` exists, and starts an interactive `arm-none-eabi-gdb` session halted at `main`.
+
+#### 3d. Flash Directly to eNVM
+
+```bash
+make flash BOARD=m2s025_creative APP=09_lvgl_widgets_demo
+make flash BOARD=m2s025_creative APP=10_lvgl_keypad_demo
+```
+
+* **Expected output:** Switches to `MEM=envm` (`build/m2s025-envm`), invokes `flash-<APP>`, programs/verifies `0x60000000`, and resets the target.
+
+#### 3e. Cleaning
+
+```bash
+make clean BOARD=m2s025_creative MEM=envm   # Clean one build directory
+make distclean                              # Remove build/ completely
+```
+
+> **Note on heavy LVGL apps in `esram`:** Full LVGL v9 demos (`09_lvgl_widgets_demo`, `10_lvgl_keypad_demo`) can exceed the eSRAM location-counter budget in `debug-in-microsemi-smartfusion2-esram.ld`. Use `MEM=envm` (`make flash ...` or `flash-<APP>`) for those demos, and use `MEM=esram` for smaller apps or stripped-down RAM-only test configurations.
+
+#### 3f. Regenerate the Libero SoC FPGA Project (`fpga-gen`)
+
+```bash
 cmake --build build/m2s025-envm --target fpga-gen
 ```
-This runs `bsp/m2s025_creative/fpga/create_design.tcl` in Libero SoC and generates the complete project inside `build/m2s025-envm/fpga_project/`.
+
+This runs `bsp/m2s025_creative/fpga/create_design.tcl` in Libero SoC and generates the project inside `build/m2s025-envm/fpga_project/`.
+
+Connect a serial monitor (PuTTY, Tera Term, or VS Code Serial Monitor) on the Creative Board's FTDI USB-UART COM port at **`115200 baud, 8-N-1`** to interact with CLIs and view runtime logs.
 
 ---
 
@@ -325,7 +438,7 @@ Because `middleware/CMakeLists.txt` compiles LVGL per target via `sf2_target_use
 | Profile | Linker Script | Code (`.text`, `.rodata`) | RAM (`.data`, `.bss`, Heap, Stack) | Best For |
 | :--- | :--- | :--- | :--- | :--- |
 | **`esram`** | `debug-in-microsemi-smartfusion2-esram.ld` | `64 KB` eSRAM (`0x20000000`) | Shares same `64 KB` eSRAM | Fast GDB iteration on compact driver apps (`01`–`08`); zero flash wear. |
-| **`envm`** | `debug-in-microsemi-smartfusion2-envm.ld` | `256 KB` eNVM (`0x60000000` / `0x00000000`) | Dedicated full `64 KB` eSRAM (`0x20000000`) | LVGL v9 GUI apps (`09`, `10`), large firmware images, and standalone power-up boot via `flash-envm`. |
+| **`envm`** | `debug-in-microsemi-smartfusion2-envm.ld` | `256 KB` eNVM (`0x60000000` / `0x00000000`) | Dedicated full `64 KB` eSRAM (`0x20000000`) | LVGL v9 GUI apps (`09`, `10`), large firmware images, and standalone power-up boot via `flash-<app>`. |
 
 ---
 

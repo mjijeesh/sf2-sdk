@@ -14,6 +14,24 @@
 /* maXTouch 7-bit I2C address (0x4A primary, 0x4B alternate) */
 #define AC320007_TOUCH_I2C_ADDR     0x4AU
 
+/*
+ * Default touch coordinate transform from maXTouch sensor (480x320 landscape)
+ * to ILI9488 ROT_0 (320x480 portrait, MADCTL = 0x48):
+ *   Bit 0 (0x01): SWAP_XY  (1 = map horizontal 0..479 -> portrait Y, vertical 0..319 -> portrait X)
+ *   Bit 1 (0x02): INVERT_X (1 = mirror portrait X: 319 - x)
+ *   Bit 2 (0x04): INVERT_Y (1 = mirror portrait Y: 479 - y)
+ *
+ * Common AC320007 portrait orientations:
+ *   0x03 (SWAP_XY | INVERT_X) : 90-deg CW  (touch X=0..479 -> top-to-bottom Y, Y=0..319 -> right-to-left X)
+ *   0x05 (SWAP_XY | INVERT_Y) : 90-deg CCW (touch X=0..479 -> bottom-to-top Y, Y=0..319 -> left-to-right X)
+ *
+ * Note: Example 11 also includes a 2-tap on-screen "Align" button (and SW2/SW3 shortcut)
+ * that auto-detects and applies the exact orientation mask at runtime!
+ */
+#ifndef AC320007_TOUCH_DEFAULT_ORIENT
+#define AC320007_TOUCH_DEFAULT_ORIENT   0x03U
+#endif
+
 void    ac320007_hw_init(void);
 void    ac320007_hw_cs_assert(uint8_t assert);
 void    ac320007_hw_dc_set_data(uint8_t is_data);

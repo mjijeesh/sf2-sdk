@@ -18,3 +18,4 @@ add_subdirectory(07_gpio_irq)
 add_subdirectory(08_lcd_touch_demo)       # Bare-metal HX8347D + XPT2046 test suite
 add_subdirectory(09_lvgl_widgets_demo)    # 3-tab LVGL v9 showcase (Touch + SW2/SW3 navigation)
 add_subdirectory(10_lvgl_keypad_demo)     # Touch-free LVGL v9 instrument UI (SW2/SW3 short & long press)
+add_subdirectory(11_lvgl_touch_demo)      # Touch-centric LVGL v9 UI + Portrait Orientation Aligner

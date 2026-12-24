@@ -1,0 +1,3 @@
+# Creative board - Pushbutton I/O constraints
+set_io USER_BUTTON1 -pinname H12 -fixed true -iostd LVCMOS33 -DIRECTION INPUT
+set_io USER_BUTTON2 -pinname H13 -fixed true -iostd LVCMOS33 -DIRECTION INPUT

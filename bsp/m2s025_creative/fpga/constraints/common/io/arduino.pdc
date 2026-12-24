@@ -1,0 +1,34 @@
+# Creative board - Arduino I/O constraints
+set_io ARD_IO0 -pinname P6 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT
+set_io ARD_IO10 -pinname N10 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT
+#set_io ARD_IO11 -pinname P10 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT
+#set_io ARD_IO12 -pinname P12 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT
+#set_io ARD_IO13 -pinname P13 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT
+
+
+# Creative board - Arduino Header I/O constraints (M2S025, VF256, Rev R1)
+# Adjust -pinname values to match your exact Waveshare/shield header wiring.
+
+
+
+set_io ARD_SPI_CLK  -pinname P13  -fixed true -iostd LVCMOS33 	-DIRECTION OUTPUT
+
+set_io ARD_SPI_MOSI -pinname P10 -fixed true  -iostd LVCMOS33 	-DIRECTION OUTPUT
+
+set_io ARD_SPI_MISO -pinname P12 -fixed true  -iostd LVCMOS33 	-DIRECTION INPUT
+
+set_io ARD_IO_SD_CS -pinname P6  -fixed true  -iostd LVCMOS33 	-DIRECTION OUTPUT
+
+
+
+set_io ARD_IO_TP_CS  -pinname P8 -fixed true -iostd LVCMOS33 	-DIRECTION OUTPUT
+
+set_io ARD_IO_LCD_CS -pinname N10 -fixed true -iostd LVCMOS33 	-DIRECTION OUTPUT
+
+set_io ARD_IO_LCD_BL -pinname M10 -fixed true -iostd LVCMOS33 	-DIRECTION OUTPUT
+
+set_io ARD_IO_LCD_DC -pinname P9 -fixed true -iostd LVCMOS33 	-DIRECTION OUTPUT
+
+set_io ARD_IO_TP_IRQ -pinname M7 -fixed true -iostd LVCMOS33 	-DIRECTION INPUT
+
+

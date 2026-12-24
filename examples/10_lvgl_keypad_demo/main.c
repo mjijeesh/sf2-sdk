@@ -1,6 +1,7 @@
 /**
  * @file main.c
  * @brief SmartFusion2 Creative Board - Touch-Free LVGL v9 UI using SW2 (GPIO8) & SW3 (GPIO9).
+ *        Supports both 320x480 AC320007 (ILI9488) and 240x320 Waveshare (HX8347D).
  *        SW1 on the Creative Board is DEVRST_N (Hardware Reset).
  *
  * Button Map:
@@ -17,11 +18,19 @@
 #include "board_config.h"
 #include "m2sxxx.h"
 #include "system_m2sxxx.h"
-#include "LIB_Config.h"
-#include "HX8347D.h"
-#include "delay.h"
 #include "mss_uart.h"
 #include "lvgl_port.h"
+
+/* Resolution-adaptive layout metrics (240x320 HX8347D vs 320x480 ILI9488) */
+#define KP_TABVIEW_Y        26
+#define KP_TABBAR_H         28
+#define KP_TABVIEW_H        ((int32_t)LVGL_PORT_VER_RES - 50)
+#define KP_PAGE_H           (KP_TABVIEW_H - KP_TABBAR_H - 12)
+#define KP_FULL_W           ((int32_t)LVGL_PORT_HOR_RES - 26)
+#define KP_THIRD_W          (((int32_t)LVGL_PORT_HOR_RES - 32) / 3)
+#define KP_ARC_SIZE         (((int32_t)LVGL_PORT_VER_RES >= 480) ? 168 : 110)
+#define KP_ROW_STEP         (((int32_t)LVGL_PORT_VER_RES >= 480) ? 48 : 34)
+#define KP_BTN_H            (((int32_t)LVGL_PORT_VER_RES >= 480) ? 40 : 32)
 
 extern uint32_t g_pfnVectors[];
 
@@ -68,8 +77,7 @@ static void uart_puts(const char *msg)
 
 void HardFault_Handler(void)
 {
-    lcd_fill_rect(0u, 0u, LCD_WIDTH, 32u, RED);
-    lcd_display_string(8u, 8u, (const uint8_t *)"HARDFAULT IN LVGL!", FONT_1608, WHITE);
+    lvgl_port_fault_banner("HARDFAULT IN LVGL!");
     uart_puts("\r\n[FATAL] HardFault_Handler hit!\r\n");
     while (1) {
         ;
@@ -323,37 +331,44 @@ static void build_controls_tab(lv_obj_t *tab)
 {
     style_tab_page(tab);
 
+    const int32_t r0_y    = 6;
+    const int32_t r1_y    = r0_y + KP_ROW_STEP;
+    const int32_t mode_y  = r1_y + KP_ROW_STEP + 2;
+    const int32_t rate_y  = mode_y + KP_BTN_H + (((int32_t)LVGL_PORT_VER_RES >= 480) ? 16 : 8);
+    const int32_t cb_y    = rate_y + KP_BTN_H + (((int32_t)LVGL_PORT_VER_RES >= 480) ? 20 : 10);
+    const int32_t go_y    = KP_PAGE_H - KP_BTN_H - 12;
+
     lv_obj_t *lbl0 = lv_label_create(tab);
     lv_label_set_text(lbl0, "Board LED0 (GPIO0)");
-    lv_obj_align(lbl0, LV_ALIGN_TOP_LEFT, 4, 4);
+    lv_obj_align(lbl0, LV_ALIGN_TOP_LEFT, 4, r0_y);
 
     lv_obj_t *sw0 = lv_switch_create(tab);
-    lv_obj_set_size(sw0, 44, 22);
-    lv_obj_align(sw0, LV_ALIGN_TOP_RIGHT, -4, 2);
+    lv_obj_set_size(sw0, 46, 24);
+    lv_obj_align(sw0, LV_ALIGN_TOP_RIGHT, -4, r0_y - 2);
     lv_obj_add_event_cb(sw0, sw_led0_cb, LV_EVENT_VALUE_CHANGED, NULL);
     add_focusable_item(s_ui.grp_controls, sw0);
 
     lv_obj_t *lbl1 = lv_label_create(tab);
     lv_label_set_text(lbl1, "Board LED1 (GPIO1)");
-    lv_obj_align(lbl1, LV_ALIGN_TOP_LEFT, 4, 36);
+    lv_obj_align(lbl1, LV_ALIGN_TOP_LEFT, 4, r1_y);
 
     lv_obj_t *sw1 = lv_switch_create(tab);
-    lv_obj_set_size(sw1, 44, 22);
-    lv_obj_align(sw1, LV_ALIGN_TOP_RIGHT, -4, 34);
+    lv_obj_set_size(sw1, 46, 24);
+    lv_obj_align(sw1, LV_ALIGN_TOP_RIGHT, -4, r1_y - 2);
     lv_obj_add_event_cb(sw1, sw_led1_cb, LV_EVENT_VALUE_CHANGED, NULL);
     add_focusable_item(s_ui.grp_controls, sw1);
 
     lv_obj_t *btn_mode = lv_button_create(tab);
-    lv_obj_set_size(btn_mode, 214, 32);
-    lv_obj_align(btn_mode, LV_ALIGN_TOP_MID, 0, 68);
+    lv_obj_set_size(btn_mode, KP_FULL_W, KP_BTN_H);
+    lv_obj_align(btn_mode, LV_ALIGN_TOP_MID, 0, mode_y);
     lv_obj_add_event_cb(btn_mode, btn_mode_cb, LV_EVENT_CLICKED, NULL);
     s_ui.btn_mode_lbl = lv_label_create(btn_mode);
     lv_obj_center(s_ui.btn_mode_lbl);
     add_focusable_item(s_ui.grp_controls, btn_mode);
 
     lv_obj_t *btn_rate = lv_button_create(tab);
-    lv_obj_set_size(btn_rate, 214, 32);
-    lv_obj_align(btn_rate, LV_ALIGN_TOP_MID, 0, 108);
+    lv_obj_set_size(btn_rate, KP_FULL_W, KP_BTN_H);
+    lv_obj_align(btn_rate, LV_ALIGN_TOP_MID, 0, rate_y);
     lv_obj_add_event_cb(btn_rate, btn_rate_cb, LV_EVENT_CLICKED, NULL);
     s_ui.btn_rate_lbl = lv_label_create(btn_rate);
     lv_obj_center(s_ui.btn_rate_lbl);
@@ -362,13 +377,13 @@ static void build_controls_tab(lv_obj_t *tab)
     lv_obj_t *cb = lv_checkbox_create(tab);
     lv_checkbox_set_text(cb, "Alert Over 75%");
     lv_obj_add_state(cb, LV_STATE_CHECKED);
-    lv_obj_align(cb, LV_ALIGN_TOP_LEFT, 6, 150);
+    lv_obj_align(cb, LV_ALIGN_TOP_LEFT, 6, cb_y);
     lv_obj_add_event_cb(cb, cb_alert_event, LV_EVENT_VALUE_CHANGED, NULL);
     add_focusable_item(s_ui.grp_controls, cb);
 
     lv_obj_t *btn_go = lv_button_create(tab);
-    lv_obj_set_size(btn_go, 214, 34);
-    lv_obj_align(btn_go, LV_ALIGN_TOP_MID, 0, 184);
+    lv_obj_set_size(btn_go, KP_FULL_W, KP_BTN_H + 2);
+    lv_obj_align(btn_go, LV_ALIGN_TOP_MID, 0, go_y);
     lv_obj_set_style_bg_color(btn_go, lv_color_hex(0x0284C7), 0);
     lv_obj_add_event_cb(btn_go, btn_open_gauges_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *go_lbl = lv_label_create(btn_go);
@@ -381,6 +396,10 @@ static void build_gauges_tab(lv_obj_t *tab)
 {
     style_tab_page(tab);
 
+    const int32_t arc_y  = ((int32_t)LVGL_PORT_VER_RES >= 480) ? 34 : 22;
+    const int32_t bar_y  = arc_y + KP_ARC_SIZE + (((int32_t)LVGL_PORT_VER_RES >= 480) ? 24 : 10);
+    const int32_t btns_y = KP_PAGE_H - KP_BTN_H - 14;
+
     s_ui.summary_lbl = lv_label_create(tab);
     lv_obj_set_style_text_color(s_ui.summary_lbl, lv_color_hex(0x94A3B8), 0);
     lv_obj_align(s_ui.summary_lbl, LV_ALIGN_TOP_LEFT, 4, 2);
@@ -390,7 +409,7 @@ static void build_gauges_tab(lv_obj_t *tab)
     lv_obj_align(s_ui.alert_led, LV_ALIGN_TOP_RIGHT, -6, 2);
 
     s_ui.arc = lv_arc_create(tab);
-    lv_obj_set_size(s_ui.arc, 110, 110);
+    lv_obj_set_size(s_ui.arc, KP_ARC_SIZE, KP_ARC_SIZE);
     lv_arc_set_rotation(s_ui.arc, 135);
     lv_arc_set_bg_angles(s_ui.arc, 0, 270);
     lv_arc_set_range(s_ui.arc, 0, 100);
@@ -398,7 +417,7 @@ static void build_gauges_tab(lv_obj_t *tab)
     lv_obj_set_style_bg_opa(s_ui.arc, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_style_pad_all(s_ui.arc, 0, LV_PART_KNOB);
     lv_obj_set_clickable(s_ui.arc, false);
-    lv_obj_align(s_ui.arc, LV_ALIGN_TOP_MID, 0, 22);
+    lv_obj_align(s_ui.arc, LV_ALIGN_TOP_MID, 0, arc_y);
 
     s_ui.arc_lbl = lv_label_create(s_ui.arc);
 #if LV_FONT_MONTSERRAT_20
@@ -408,13 +427,13 @@ static void build_gauges_tab(lv_obj_t *tab)
     lv_obj_center(s_ui.arc_lbl);
 
     s_ui.bar = lv_bar_create(tab);
-    lv_obj_set_size(s_ui.bar, 208, 14);
+    lv_obj_set_size(s_ui.bar, KP_FULL_W - 4, 14);
     lv_bar_set_range(s_ui.bar, 0, 100);
-    lv_obj_align(s_ui.bar, LV_ALIGN_TOP_MID, 0, 142);
+    lv_obj_align(s_ui.bar, LV_ALIGN_TOP_MID, 0, bar_y);
 
     lv_obj_t *btn_dec = lv_button_create(tab);
-    lv_obj_set_size(btn_dec, 64, 36);
-    lv_obj_align(btn_dec, LV_ALIGN_TOP_LEFT, 4, 172);
+    lv_obj_set_size(btn_dec, KP_THIRD_W, KP_BTN_H + 4);
+    lv_obj_align(btn_dec, LV_ALIGN_TOP_LEFT, 4, btns_y);
     lv_obj_add_event_cb(btn_dec, btn_step_dec_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *dec_lbl = lv_label_create(btn_dec);
     lv_label_set_text(dec_lbl, "-10%");
@@ -422,8 +441,8 @@ static void build_gauges_tab(lv_obj_t *tab)
     add_focusable_item(s_ui.grp_gauges, btn_dec);
 
     lv_obj_t *btn_inc = lv_button_create(tab);
-    lv_obj_set_size(btn_inc, 64, 36);
-    lv_obj_align(btn_inc, LV_ALIGN_TOP_MID, -4, 172);
+    lv_obj_set_size(btn_inc, KP_THIRD_W, KP_BTN_H + 4);
+    lv_obj_align(btn_inc, LV_ALIGN_TOP_MID, 0, btns_y);
     lv_obj_add_event_cb(btn_inc, btn_step_inc_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *inc_lbl = lv_label_create(btn_inc);
     lv_label_set_text(inc_lbl, "+10%");
@@ -431,8 +450,8 @@ static void build_gauges_tab(lv_obj_t *tab)
     add_focusable_item(s_ui.grp_gauges, btn_inc);
 
     lv_obj_t *btn_back = lv_button_create(tab);
-    lv_obj_set_size(btn_back, 72, 36);
-    lv_obj_align(btn_back, LV_ALIGN_TOP_RIGHT, -4, 172);
+    lv_obj_set_size(btn_back, KP_THIRD_W, KP_BTN_H + 4);
+    lv_obj_align(btn_back, LV_ALIGN_TOP_RIGHT, -4, btns_y);
     lv_obj_set_style_bg_color(btn_back, lv_color_hex(0x475569), 0);
     lv_obj_add_event_cb(btn_back, btn_back_controls_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *back_lbl = lv_label_create(btn_back);
@@ -491,9 +510,9 @@ static void build_keypad_ui(lv_display_t *disp)
     lv_obj_align(s_ui.hb_led, LV_ALIGN_TOP_RIGHT, -8, 7);
 
     s_ui.tabview = lv_tabview_create(scr);
-    lv_obj_set_size(s_ui.tabview, LCD_WIDTH, 270);
-    lv_obj_align(s_ui.tabview, LV_ALIGN_TOP_MID, 0, 26);
-    lv_tabview_set_tab_bar_size(s_ui.tabview, 28);
+    lv_obj_set_size(s_ui.tabview, (int32_t)LVGL_PORT_HOR_RES, KP_TABVIEW_H);
+    lv_obj_align(s_ui.tabview, LV_ALIGN_TOP_MID, 0, KP_TABVIEW_Y);
+    lv_tabview_set_tab_bar_size(s_ui.tabview, KP_TABBAR_H);
     lv_obj_set_style_bg_color(s_ui.tabview, lv_color_hex(0x111827), 0);
     lv_obj_set_style_bg_opa(s_ui.tabview, LV_OPA_COVER, 0);
 
@@ -520,14 +539,13 @@ int main(void)
     __enable_irq();
 
     bsp_init();
-    delay_init(SystemCoreClock);
-    lcd_shield_bus_init();
-    __SD_CS_SET();
-    __XPT2046_CS_SET();
+    lvgl_port_hw_init();
 
-    lcd_init();
-
-    uart_puts("\r\n[LVGL] Starting 10_lvgl_keypad_demo (SW1 = Reset, Touch Disabled)\r\n");
+#if defined(SF2_USE_DISPLAY_ILI9488)
+    uart_puts("\r\n[LVGL] Starting 10_lvgl_keypad_demo (AC320007 320x480 ILI9488, Touch Disabled)\r\n");
+#else
+    uart_puts("\r\n[LVGL] Starting 10_lvgl_keypad_demo (Waveshare 240x320 HX8347D, Touch Disabled)\r\n");
+#endif
     uart_puts("       SW2 (GPIO8): Tap = Next Item   | Hold 650ms = Prev Item\r\n");
     uart_puts("       SW3 (GPIO9): Tap = Select/Tog  | Hold 650ms = Switch Page\r\n");
 
@@ -547,7 +565,7 @@ int main(void)
         if (wait_ms == 0u) {
             wait_ms = 1u;
         }
-        delay_ms(wait_ms);
+        lvgl_port_delay_ms(wait_ms);
 
         if (lv_tick_get() == tick_before) {
             lv_tick_inc(wait_ms);

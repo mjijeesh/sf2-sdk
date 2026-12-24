@@ -1,0 +1,3 @@
+# Creative board - UART I/O constraints
+set_io FTDI_UART0_RXD -pinname G3 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io FTDI_UART0_TXD -pinname H3 -fixed true -iostd LVCMOS33 -DIRECTION INPUT

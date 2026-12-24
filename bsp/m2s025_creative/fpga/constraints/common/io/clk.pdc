@@ -1,0 +1,2 @@
+# Creative board - Clock I/O constraints
+set_io CLK_50M -pinname H16 -fixed true -iostd LVCMOS33 -DIRECTION INPUT

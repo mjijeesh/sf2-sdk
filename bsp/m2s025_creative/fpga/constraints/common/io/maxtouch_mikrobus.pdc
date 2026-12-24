@@ -1,0 +1,26 @@
+# Creative board - MikroBus I/O constraints
+
+
+
+# SPI1 -> MikroBUS SPI
+set_io MIKROBUS_SPI_CS_N -pinname T12 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io MIKROBUS_SPI_MISO -pinname T13 -fixed true -iostd LVCMOS33 -DIRECTION INPUT
+set_io MIKROBUS_SPI_MOSI -pinname R13 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io MIKROBUS_SPI_CLK  -pinname R12 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+
+
+# I2C0 -> MikroBUS I2C (maXTouch controller)
+set_io MIKROBUS_I2C_SCL -pinname T7 -fixed true -iostd LVCMOS33 -DIRECTION INOUT
+set_io MIKROBUS_I2C_SDA -pinname R6 -fixed true -iostd LVCMOS33 -DIRECTION INOUT
+
+
+
+# MikroBUS UART pins repurposed for LCD control & touch interrupt
+
+set_io  MIKROBUS_TOUCH_INT -pinname T8 -fixed true -iostd LVCMOS33 -DIRECTION INPUT
+set_io  MIKROBUS_LCD_DC    -pinname R8 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+
+
+# MikroBUS PWM pins repurposed for LCD RST
+set_io MIKROBUS_LCD_RSTn    -pinname R10 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+

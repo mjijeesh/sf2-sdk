@@ -7,13 +7,13 @@ A modern, modular, CMake-driven bare-metal firmware and FPGA hardware SDK for Mi
 ## Key Features
 
 * **Zero IDE Lock-In (CMake + Presets + Ninja):** Configure and build firmware for volatile **eSRAM** rapid debugging or non-volatile **eNVM** Execute-in-Place (XIP) standalone boot using `CMakePresets.json`.
-* **Reproducible FPGA Hardware Flow (`fpga-gen`):** Version-controlled Libero SoC TCL scripts under `bsp/<board>/fpga/` reconstruct the complete SmartDesign MSS, fabric interconnects, clock conditioning circuits (CCC), and pin constraints (`PDC`) with a single CMake target.
+* **Modular Libero FPGA Flow (`create_design.tcl` + Manifests):** Version-controlled Libero SoC 2025.2 Tcl engine under `bsp/<board>/fpga/scripts/create_design.tcl` driven by per-design manifests in `scripts/designs/*.tcl` (`basic`, `ddr`, `ethernet_pmod`, `maxtouch_ac320007`, `waveshare_lcd`). Sources are integrated directly via `design_sources` (deprecating standalone `*_recursive.tcl` wrappers), with open-if-exists reuse and `CLEAN` rebuild support.
 * **Clean Board Support Package (`bsp/`) Abstraction:** Switch seamlessly across SmartFusion2 boards (**M2S025 Creative Board**, **M2S010 Maker Board**, and **M2S090 Evaluation Kit**) without modifying application or middleware source files. Each BSP auto-latches user button idle polarities and centralizes pin mappings in `board_config.h`.
 * **Complete MSS Peripheral Driver Suite (`drivers/`):** Bundled CMSIS startup assembly, linker scripts, Cortex-M3 HAL/NVIC utilities, and Microchip MSS drivers (`mss_gpio`, `mss_uart`, `mss_spi`, `mss_i2c`, `mss_timer`, `mss_rtc`, `mss_sys_services`).
 * **Production-Ready Hardware & GUI Middleware (`middleware/`):**
   * **`spi_flash`:** External SPI NOR Flash driver (Microchip **SST26VF064B**) supporting JEDEC ID discovery, global block-protection unlock, 4 KB sector / 64 KB block / full-chip erase, and page-aligned buffered programming.
   * **`ymodem`:** CRC-16 YMODEM file-transfer receiver (`128 B` and `1024 B` blocks) streaming incoming serial payloads directly into external SPI NOR Flash over `MMUART_0`.
-  * **`lcd_touch`:** High-throughput Waveshare 2.8" TFT Touch Shield driver (**HX8347D** `240×320` RGB565 display + **XPT2046** resistive touch controller) featuring register-level `MSS_SPI1` FIFO burst streaming, Cortex-M3 bit-band GPIO control, dual-speed SPI clock profiles, and 4-point touch calibration.
+  * **`lcd_touch`:** High-throughput Waveshare 2.8" TFT Touch Shield driver (**HX8347D** `240x320` RGB565 display + **XPT2046** resistive touch controller) featuring register-level `MSS_SPI1` FIFO burst streaming, Cortex-M3 bit-band GPIO control, dual-speed SPI clock profiles, and 4-point touch calibration.
   * **`lvgl` (Git Submodule) & `lvgl_port`:** Upstream **LVGL v9.6.1** tracked cleanly as a pinned Git submodule (`middleware/lvgl`), paired with a SmartFusion2 hardware port (`1 ms` SysTick timebase, 8-byte-aligned 20-line partial strip renderer, XPT2046 pointer bridge, and `1 ms` integrating debounce + `650 ms` short/long-press GPIO keypad driver).
   * **Per-Application LVGL Isolation (`sf2_target_use_lvgl`):** Every GUI application compiles its own private `<app>_lvgl` archive against `<app>/config/lv_conf.h` and `<app>/config/lvgl_port_config.h` so unused widgets, fonts, and touch drivers are stripped completely via `-Wl,--gc-sections`.
 * **10 Turnkey Progressive Examples (`examples/`):** Self-contained reference applications (`01` through `10`) progressing from LED blinky, UART, SPI loopback, interactive SPI flash CLI, and YMODEM firmware/asset loader up to full 3-tab LVGL v9 touch + hardware-button showcases.
@@ -25,9 +25,9 @@ A modern, modular, CMake-driven bare-metal firmware and FPGA hardware SDK for Mi
 ```text
 sf2-sdk/
 ├── .gitmodules                     # Tracks upstream LVGL v9.6.1 submodule at middleware/lvgl
-├── CMakeLists.txt                  # Top-level CMake configuration & Cortex-M3 flags (`sf2_cpu_flags`)
+├── CMakeLists.txt                  # Top-level CMake configuration, Cortex-M3 flags & optional FPGA hook
 ├── CMakePresets.json               # Preconfigured eSRAM and eNVM build presets per board
-├── Makefile                        # Cross-platform shortcuts for configure, build, openocd, gdb & flash
+├── Makefile                        # Cross-platform shortcuts for configure, build, openocd, gdb, flash & FPGA
 ├── cmake/
 │   ├── microchip_tools.cmake       # SoftConsole ARM GCC, OpenOCD & Libero SoC path discovery
 │   ├── sf2_helpers.cmake           # `add_sf2_example`, `flash-<app>`, `openocd`, `debug`, `fpga-gen`
@@ -39,7 +39,16 @@ sf2-sdk/
 │   ├── CMakeLists.txt              # Board & memory-profile selector (`BOARD`, `LINKER_TARGET`)
 │   ├── bsp.h                       # Unified BSP API (LEDs, auto-polarity buttons, UART, SPI)
 │   ├── m2s010_maker/               # DigiKey / Trenz M2S010 Maker Board BSP
-│   ├── m2s025_creative/            # Future Electronics M2S025 Creative Board BSP + Libero FPGA TCL
+│   ├── m2s025_creative/            # Future Electronics M2S025 Creative Board BSP + Libero FPGA flow
+│   │   └── fpga/
+│   │       ├── CMakeLists.txt      # FPGA CMake targets (`fpga_create` .. `fpga_all`)
+│   │       ├── Makefile            # Board-local Libero CLI wrapper (`DESIGN`, `MODE`, `CLEAN`, `BUILD_DIR`)
+│   │       ├── hdl_source.tcl
+│   │       ├── constraints/
+│   │       ├── components/
+│   │       └── scripts/
+│   │           ├── create_design.tcl
+│   │           └── designs/        # `basic.tcl`, `ddr.tcl`, `ethernet_pmod.tcl`, `maxtouch_ac320007.tcl`, `waveshare_lcd.tcl`
 │   └── m2s090_eval/                # Microchip M2S090 Security Evaluation Kit BSP
 ├── drivers/                        # SmartFusion2 CMSIS, Cortex-M3 HAL & MSS peripheral drivers
 │   ├── CMSIS/                      # `startup_m2sxxx.S`, `system_m2sxxx.c` & device register headers
@@ -120,9 +129,9 @@ Install the following tools on Linux, macOS, or Windows (all compiler and JTAG u
 4. **CMake:** Version `3.21` or newer.
 5. **Ninja:** High-speed build generator (`ninja`).
 6. **GNU Make *(Optional)*:** For the cross-platform `Makefile` shortcuts (Linux, macOS, WSL, or Git Bash/MSYS2).
-7. **Microchip Libero SoC *(Optional)*:** Required only if regenerating the FPGA fabric bitstream via `--target fpga-gen` (default Windows path: `C:/Microchip/Libero_SoC_2025.2/Libero_SoC/Designer/bin`).
+7. **Microchip Libero SoC *(Optional)*:** Required only for FPGA project creation, synthesis, P&R, timing, bitstream generation, or programming (default Windows path: `C:/Microchip/Libero_SoC_2025.2/Designer/bin64/libero.exe`).
 
-> **Custom Tool Paths:** Override `TOOLCHAIN_DIR`, `OPENOCD_DIR`, or `LIBERO_DIR` on the CMake command line or in a local `CMakeUserPresets.json` without editing tracked files.
+> **Custom Tool Paths:** Override `TOOLCHAIN_DIR`, `OPENOCD_DIR`, or `LIBERO_DIR` / `LIBERO_EXE` on the CMake command line or in a local `CMakeUserPresets.json` without editing tracked files.
 
 ---
 
@@ -247,7 +256,7 @@ make help
 make list-apps
 ```
 
-* **Expected output:** Prints supported variables (`BOARD`, `APP`, `MEM`, `TYPE`, `PORT`, `FRESH`), targets, and the example folders under `examples/`.
+* **Expected output:** Prints supported variables (`BOARD`, `APP`, `MEM`, `TYPE`, `PORT`, `FRESH`, `FPGA_DESIGN`, `FPGA_CLEAN`), targets, and the example folders under `examples/`.
 
 #### 3b. Configure & Build
 
@@ -288,13 +297,73 @@ make distclean                              # Remove build/ completely
 
 > **Note on heavy LVGL apps in `esram`:** Full LVGL v9 demos (`09_lvgl_widgets_demo`, `10_lvgl_keypad_demo`) can exceed the eSRAM location-counter budget in `debug-in-microsemi-smartfusion2-esram.ld`. Use `MEM=envm` (`make flash ...` or `flash-<APP>`) for those demos, and use `MEM=esram` for smaller apps or stripped-down RAM-only test configurations.
 
-#### 3f. Regenerate the Libero SoC FPGA Project (`fpga-gen`)
+---
 
-```bash
-cmake --build build/m2s025-envm --target fpga-gen
+## Modular Libero SoC 2025.2 FPGA Workflow (`create_design.tcl`)
+
+The `m2s025_creative` BSP includes a modular Libero SoC 2025.2 flow under `bsp/m2s025_creative/fpga/` targeting **SmartFusion2 `PA4M2500_N` (`vf256`, `STD`, `COM`)**.
+
+### Design Manifests (No `*_recursive.tcl` Needed)
+
+Each design variant has a manifest under `bsp/m2s025_creative/fpga/scripts/designs/`:
+* `basic.tcl`
+* `ddr.tcl`
+* `ethernet_pmod.tcl`
+* `maxtouch_ac320007.tcl`
+* `waveshare_lcd.tcl`
+
+Manifests specify `prj_name`, `top_module`, `top_root`, `include_hdl_source`, `design_sources` (directly sourcing component scripts such as `m3_sys.tcl` and `<design>_soc.tcl`), `io_pdc_files`, `extra_sdc`, and `overwrite_prj`.
+
+### Argument Contract & Reuse Behavior
+
+* **0 args:** `basic`, `CREATE`, `<repo>/build`
+* **1 arg:** `<design|mode>` (defaults: `CREATE`, `<repo>/build`)
+* **2 args:** `<design> <mode>` (default: `<repo>/build`)
+* **3 args:** `<design> <mode> <build_dir>`
+* **Optional modifier anywhere:** `CLEAN` | `RECREATE` | `FORCE`
+* **Existing project behavior:** If `<prj_name>.prjx` already exists on disk, the script **opens it with a warning** and runs the requested stage instead of failing. Pass `CLEAN` (or set `overwrite_prj 1`) to wipe and rebuild.
+
+### Running via CMake (Top-Level or Standalone)
+
+Keep firmware-only CMake builds untouched by enabling `SF2_ENABLE_FPGA=ON`:
+
+```powershell
+# Standalone FPGA CMake build
+cmake -S bsp/m2s025_creative/fpga -B build_fpga -DFPGA_DESIGN=waveshare_lcd
+cmake --build build_fpga --target fpga_create
+cmake --build build_fpga --target fpga_program
+
+# Or from the sf2-sdk root
+cmake -S . -B build_sdk -DSF2_ENABLE_FPGA=ON -DFPGA_DESIGN=waveshare_lcd
+cmake --build build_sdk --target fpga_create
+cmake --build build_sdk --target fpga_program
 ```
 
-This runs `bsp/m2s025_creative/fpga/create_design.tcl` in Libero SoC and generates the project inside `build/m2s025-envm/fpga_project/`.
+### Running via `fpga/Makefile` or Root `Makefile`
+
+```powershell
+# Inside bsp/m2s025_creative/fpga
+make help
+make create DESIGN=waveshare_lcd
+make timing DESIGN=waveshare_lcd
+make program DESIGN=waveshare_lcd
+make synthesis DESIGN=waveshare_lcd CLEAN=1
+
+# Or via top-level Makefile passthrough
+make fpga-create FPGA_DESIGN=waveshare_lcd
+make fpga-program FPGA_DESIGN=waveshare_lcd
+make fpga-clean-project FPGA_DESIGN=waveshare_lcd
+```
+
+### Running from Libero GUI (**Execute Script**)
+
+* **Script file:** Full Windows path to `bsp/m2s025_creative/fpga/scripts/create_design.tcl`
+* **Arguments (no quotes):**
+  * `waveshare_lcd` (creates or opens existing with warning)
+  * `waveshare_lcd SYNTHESIZE`
+  * `waveshare_lcd VERIFY_TIMING`
+  * `waveshare_lcd PROGRAM`
+  * `waveshare_lcd SYNTHESIZE CLEAN`
 
 Connect a serial monitor (PuTTY, Tera Term, or VS Code Serial Monitor) on the Creative Board's FTDI USB-UART COM port at **`115200 baud, 8-N-1`** to interact with CLIs and view runtime logs.
 
@@ -352,7 +421,7 @@ Connect a serial monitor (PuTTY, Tera Term, or VS Code Serial Monitor) on the Cr
 #### `08_lcd_touch_demo` — Bare-Metal HX8347D Benchmark & XPT2046 Drawing Pad
 * **Purpose:** Validate full `MSS_SPI1` hardware signal integrity, maximum raw SPI pixel throughput, and resistive touch accuracy without GUI library overhead.
 * **Behavior:**
-  1. Executes a **5-stage visual & SPI stress suite**: SMPTE 8-color bars, smooth R/G/B bit-depth gradients, 1-pixel outer geometry frame + 20 px grid, 16×16 pixel checkerboard bus-switching stress test, and an `MSS_TIM2` hardware-timed throughput benchmark (`~17+ FPS`, `>2.6 MB/s` at 25 MHz SPI).
+  1. Executes a **5-stage visual & SPI stress suite**: SMPTE 8-color bars, smooth R/G/B bit-depth gradients, 1-pixel outer geometry frame + 20 px grid, 16x16 pixel checkerboard bus-switching stress test, and an `MSS_TIM2` hardware-timed throughput benchmark (`~17+ FPS`, `>2.6 MB/s` at 25 MHz SPI).
   2. Runs **4-point crosshair touch calibration** (`tp_adjust()`) with automatic XY-axis swap detection and a 15-second fallback to pre-calibrated portrait defaults.
   3. Launches a **color touch drawing canvas** with `RED`/`GRN`/`BLU`/`BLK` palette swatches, `CLR` reset, and on-demand `CAL` recalibration.
 

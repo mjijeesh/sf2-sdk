@@ -4,7 +4,9 @@
 #include "board_config.h"
 
 /* Display configuration for 09_lvgl_widgets_demo */
-#define LVGL_PORT_BUF_LINES             20u
+//#define LVGL_PORT_BUF_LINES             20u
+#define LVGL_PORT_BUF_LINES             16u
+
 #define LVGL_PORT_COLOR_FORMAT          LV_COLOR_FORMAT_RGB565
 #define LVGL_PORT_SWAP_RGB565_BYTES     1
 

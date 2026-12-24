@@ -1,0 +1,7 @@
+# Creative board -64 Mbit Serial Flash (SST26)  I/O constraints
+set_io FLASH_SPI_CLK   -pinname J14 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io FLASH_SPI_SDI   -pinname J13 -fixed true -iostd LVCMOS33 -DIRECTION INPUT
+set_io FLASH_SPI_SDO   -pinname K12 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io FLASH_SPI_SS    -pinname J12 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io FLASH_SPI_HOLDn -pinname G16 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+#set_io SPI_0_WPn      -pinname H14 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT

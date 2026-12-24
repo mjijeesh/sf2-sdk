@@ -82,6 +82,21 @@ typedef enum {
     LVGL_BTN_EVT_SW3_LONG   /* Popped by app for secondary/page action  */
 } lvgl_btn_event_t;
 
+
+#if defined(SF2_USE_DISPLAY_ILI9488)
+#include "ac320007_config.h"
+#define LVGL_PORT_HOR_RES               AC320007_LCD_WIDTH
+#define LVGL_PORT_VER_RES               AC320007_LCD_HEIGHT
+#else
+#define LVGL_PORT_HOR_RES               240u
+#define LVGL_PORT_VER_RES               320u
+#endif
+
+void          lvgl_port_hw_init(void);
+void          lvgl_port_delay_ms(uint32_t ms);
+void          lvgl_port_fault_banner(const char *msg);
+
+
 void          lvgl_port_tick_init(void);
 lv_display_t *lvgl_port_disp_init(void);
 

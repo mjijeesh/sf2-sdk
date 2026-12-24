@@ -1,0 +1,5 @@
+# Creative board - PMOD I/O constraints
+set_io PMOD_D0 -pinname L11 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT
+set_io PMOD_D1 -pinname L14 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT
+set_io PMOD_D2 -pinname N14 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT
+set_io PMOD_D3 -pinname M15 -fixed true -iostd LVCMOS33 -DIRECTION INPUT_OUTPUT

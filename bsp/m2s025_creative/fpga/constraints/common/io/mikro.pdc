@@ -1,0 +1,8 @@
+# Creative board - MikroBus I/O constraints
+set_io MIKRO_CS -pinname T12 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io MIKRO_INT -pinname R9 -fixed true -iostd LVCMOS33 -DIRECTION INPUT
+set_io MIKRO_MISO -pinname T13 -fixed true -iostd LVCMOS33 -DIRECTION INPUT
+set_io MIKRO_MOSI -pinname R13 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io MIKRO_SCK -pinname R12 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io MIKRO_SCL -pinname T7 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io MIKRO_SDA -pinname R6 -fixed true -iostd LVCMOS33 -DIRECTION INPUT

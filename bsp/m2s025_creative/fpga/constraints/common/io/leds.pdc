@@ -1,0 +1,5 @@
+# Creative board - LED I/O constraints
+set_io LED1_GREEN -pinname J16 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io LED1_RED -pinname K16 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io LED2_GREEN -pinname M16 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT
+set_io LED2_RED -pinname N16 -fixed true -iostd LVCMOS33 -DIRECTION OUTPUT

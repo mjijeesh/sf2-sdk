@@ -1,9 +1,12 @@
 #include "lvgl_port.h"
-#include "LIB_Config.h"
-#include "delay.h"
 
 #if LVGL_PORT_USE_TOUCH
+#if defined(SF2_USE_TOUCH_MAXTOUCH)
+#include "maxtouch.h"
+#else
+#include "LIB_Config.h"
 #include "Touch.h"
+#endif
 
 static int32_t s_last_x     = 0;
 static int32_t s_last_y     = 0;
@@ -13,12 +16,26 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
 
+#if defined(SF2_USE_TOUCH_MAXTOUCH)
+    maxtouch_point_t pt;
+    int rc = maxtouch_poll(&pt);
+    if (rc > 0) {
+        if (pt.pressed) {
+            s_last_x     = (pt.x < LVGL_PORT_HOR_RES) ? (int32_t)pt.x : (int32_t)(LVGL_PORT_HOR_RES - 1u);
+            s_last_y     = (pt.y < LVGL_PORT_VER_RES) ? (int32_t)pt.y : (int32_t)(LVGL_PORT_VER_RES - 1u);
+            s_is_pressed = true;
+        } else {
+            s_is_pressed = false;
+        }
+    }
+    data->state = s_is_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+#else
     tp_scan(0u);
     const tp_dev_t *tp = tp_get_dev();
 
     if ((tp->chStatus & TP_PRESS_DOWN) != 0u &&
-        tp->hwXpos < LCD_WIDTH &&
-        tp->hwYpos < LCD_HEIGHT) {
+        tp->hwXpos < LVGL_PORT_HOR_RES &&
+        tp->hwYpos < LVGL_PORT_VER_RES) {
         s_last_x     = (int32_t)tp->hwXpos;
         s_last_y     = (int32_t)tp->hwYpos;
         s_is_pressed = true;
@@ -27,6 +44,7 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
         s_is_pressed = false;
         data->state  = LV_INDEV_STATE_RELEASED;
     }
+#endif
 
     data->point.x = s_last_x;
     data->point.y = s_last_y;
@@ -52,6 +70,7 @@ bool lvgl_port_get_touch_state(int32_t *x, int32_t *y)
     return s_is_pressed;
 }
 #endif /* LVGL_PORT_USE_TOUCH */
+
 
 #if LVGL_PORT_USE_KEYPAD
 
@@ -198,7 +217,7 @@ lv_indev_t *lvgl_port_keypad_init(lv_display_t *disp, lv_group_t *group)
 
     MSS_GPIO_config(LVGL_PORT_KEY_SW2_GPIO, MSS_GPIO_INPUT_MODE);
     MSS_GPIO_config(LVGL_PORT_KEY_SW3_GPIO, MSS_GPIO_INPUT_MODE);
-    delay_ms(2u);
+    lvgl_port_delay_ms(2u);
 
     uint32_t in = MSS_GPIO_get_inputs();
 #if LVGL_PORT_KEY_AUTO_POLARITY

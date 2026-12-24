@@ -12,6 +12,17 @@ cmake_minimum_required(VERSION 3.21)
 # Enable C, C++, and preprocessed GNU Assembly (.S) languages
 project(smartfusion2_sdk C CXX ASM)
 
+
+
+# Optional FPGA / Libero flow controls (OFF by default so C/C++ builds never require Libero)
+option(SF2_ENABLE_FPGA "Enable Libero FPGA project creation and programming targets" OFF)
+set(SF2_FPGA_BOARD "m2s025_creative" CACHE STRING "Board BSP containing fpga/CMakeLists.txt")
+set(FPGA_DESIGN "basic" CACHE STRING "FPGA design manifest name (e.g. basic, waveshare_lcd)")
+set(FPGA_BUILD_DIR "${CMAKE_BINARY_DIR}/fpga_build" CACHE STRING "Libero project build directory")
+set(FPGA_CLEAN OFF CACHE BOOL "Pass CLEAN to create_design.tcl when recreating an existing project")
+
+
+
 # ------------------------------------------------------------------------------
 # 1. Shared Cortex-M3 Architecture & Newlib-Nano Flag Interface
 # ------------------------------------------------------------------------------
@@ -54,6 +65,17 @@ target_link_options(sf2_cpu_flags INTERFACE
 # (`BOARD_OPENOCD_DEVICE`, `BOARD_OPENOCD_CFG`, `BOARD_FPGA_TCL`) are populated.
 add_subdirectory(drivers)
 add_subdirectory(bsp)
+
+
+if(SF2_ENABLE_FPGA)
+    set(_fpga_cmake "${CMAKE_CURRENT_SOURCE_DIR}/bsp/${SF2_FPGA_BOARD}/fpga/CMakeLists.txt")
+    if(EXISTS "${_fpga_cmake}")
+        add_subdirectory("bsp/${SF2_FPGA_BOARD}/fpga" sf2_fpga_${SF2_FPGA_BOARD})
+    else()
+        message(WARNING "SF2_ENABLE_FPGA is ON, but ${_fpga_cmake} was not found.")
+    endif()
+endif()
+
 
 # ------------------------------------------------------------------------------
 # 3. Host Tool Discovery & Build/Debug Helper Targets

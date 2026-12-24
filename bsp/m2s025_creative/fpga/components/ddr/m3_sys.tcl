@@ -1,16 +1,12 @@
-# Exporting Component Description of m2s_creative_demo_sb to TCL
+# Exporting Component Description of m3_sys to TCL
 # Family: SmartFusion2
 # Part Number: M2S025-VF256
 
-set sysbld_name {m2s_creative_demo_sb}
+set sysbld_name {m3_sys}
 
-# Creating the System Builder component
 create_and_configure_core -core_vlnv {Actel:SystemBuilder:SystemBuilder:1.0} -component_name ${sysbld_name} -params {}
-
-# Opening the System Builder component to configure
 open_sb_component -component_name ${sysbld_name}
 
-# Configuring the Device Features page of System Builder component
 sb_configure_page -component_name ${sysbld_name} -page_name {DEVICEFEATURES} \
 -params {USE_ENVM:0} \
 -params {USE_FABRIC_DDR:0} \
@@ -26,22 +22,19 @@ sb_configure_page -component_name ${sysbld_name} -page_name {DEVICEFEATURES} \
 -params {USE_SERDESIF2_PCIE:0} \
 -params {USE_SERDESIF3:0} \
 -params {USE_SERDESIF3_PCIE:0} \
--params {USE_WATCHDOG:0} 
+-params {USE_WATCHDOG:0}
 
-# Configuring the Direct Connection Mode in the System Builder component
 sb_set_fic_direct_mode -component_name ${sysbld_name} -mode {false}
 
-# Configuring MSS Peripherals in the Peripherals page of System Builder component
 sb_enable_peripheral -component_name ${sysbld_name} -peripheral_name {MM_UART_0}
 sb_configure_peripheral -component_name ${sysbld_name} -peripheral_name {MM_UART_0} \
 -params {MODE:MODE_ASYNC} \
 -params {MODE_DUPLEX:MODE_FULL} \
 -params {MODEM_MUX:MUX_IO} \
 -params {TX_RX_MUX:MUX_FABRIC} \
--params {USE_MODEM:false} 
+-params {USE_MODEM:false}
 
 sb_disable_peripheral -component_name ${sysbld_name} -peripheral_name {MM_UART_1}
-
 sb_disable_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_CAN}
 
 sb_enable_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_GPIO}
@@ -151,28 +144,24 @@ sb_configure_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_GPI
 -params {GPIO_23_16_SET_RESET_VAL:RESET_STATE_1} \
 -params {GPIO_31_24_SET_RESET_SRC:GPIO_SYSREG} \
 -params {GPIO_31_24_SET_RESET_VAL:RESET_STATE_1} \
--params {USE_RESET_FABRIC:false} 
+-params {USE_RESET_FABRIC:false}
 
 sb_disable_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_I2C_0}
-
 sb_disable_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_I2C_1}
-
 sb_disable_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_MAC}
 
 sb_enable_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_SPI_0}
 sb_configure_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_SPI_0} \
 -params {NB_SLAVES:1} \
--params {SPI_MUX:MUX_IO} 
+-params {SPI_MUX:MUX_IO}
 
 sb_enable_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_SPI_1}
 sb_configure_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_SPI_1} \
 -params {NB_SLAVES:1} \
--params {SPI_MUX:MUX_FABRIC} 
+-params {SPI_MUX:MUX_FABRIC}
 
 sb_disable_peripheral -component_name ${sysbld_name} -peripheral_name {MSS_USB}
 
-# Configuring different Subsystems in the Peripherals page of System Builder component
-# Configuring the Clocks page of System Builder component
 sb_configure_page -component_name ${sysbld_name} -page_name {CLOCK} \
 -params {APB0CLK_RATIO:1} \
 -params {APB1CLK_RATIO:1} \
@@ -206,9 +195,8 @@ sb_configure_page -component_name ${sysbld_name} -page_name {CLOCK} \
 -params {XTLOSC_DRIVES_FAB:0} \
 -params {XTLOSC_FREQ:0.0} \
 -params {XTLOSC_IS_USED:0} \
--params {XTLOSC_SRC:CRYSTAL} 
+-params {XTLOSC_SRC:CRYSTAL}
 
-# Configuring the Cortex-M3 page of System Builder component
 sb_configure_page -component_name ${sysbld_name} -page_name {CM3} \
 -params {MPU_USED:true} \
 -params {RX_EV_USED:false} \
@@ -219,14 +207,12 @@ sb_configure_page -component_name ${sysbld_name} -page_name {CM3} \
 -params {STCLK_DIVISOR:STCLK_DIVISOR_32} \
 -params {TRACECLK_DIV2_SEL:false} \
 -params {TRACE_USED:false} \
--params {TX_EV_USED:false} 
+-params {TX_EV_USED:false}
 
-# Configuring the Cache Controller page of System Builder component
 sb_configure_page -component_name ${sysbld_name} -page_name {CACHECONTROLLER} \
 -params {CACHE_ENABLED:false} \
--params {CC_CACHE_REGION:128MB_0001} 
+-params {CC_CACHE_REGION:128MB_0001}
 
-# Configuring the AHB Bus Matrix page of System Builder component
 sb_configure_page -component_name ${sysbld_name} -page_name {SWITCH} \
 -params {CORTEXM3_REMAP:ENVM} \
 -params {ENVM_REMAP_BASE_ADDRESS:0x00000000} \
@@ -243,9 +229,8 @@ sb_configure_page -component_name ${sysbld_name} -page_name {SWITCH} \
 -params {SW_WEIGHT_IC:1} \
 -params {SW_WEIGHT_PDMA:1} \
 -params {SW_WEIGHT_S:1} \
--params {SW_WEIGHT_USB:1} 
+-params {SW_WEIGHT_USB:1}
 
-# Configuring the SECDED page of System Builder component
 sb_configure_page -component_name ${sysbld_name} -page_name {EDAC} \
 -params {EDAC_ENABLE_CAN_EDAC_EN:false} \
 -params {EDAC_ENABLE_CC_EDAC_EN:false} \
@@ -262,9 +247,8 @@ sb_configure_page -component_name ${sysbld_name} -page_name {EDAC} \
 -params {EDAC_INT_ENABLE_MAC_EDACTX:DISABLE_ALL} \
 -params {EDAC_INT_ENABLE_MDDR_ECC_INT_EN:true} \
 -params {EDAC_INT_ENABLE_USB:DISABLE_ALL} \
--params {EXPOSE_EDAC_ERROR:false} 
+-params {EXPOSE_EDAC_ERROR:false}
 
-# Configuring the Security page of System Builder component
 sb_configure_page -component_name ${sysbld_name} -page_name {SECURITY} \
 -params {CC_CACHEREGION_OVERRIDE:true} \
 -params {CC_CONFIG_OVERRIDE:true} \
@@ -392,12 +376,8 @@ sb_configure_page -component_name ${sysbld_name} -page_name {SECURITY} \
 -params {SPARE_OUT_OVERRIDE:true} \
 -params {USB_CONFIG_OVERRIDE:true} \
 -params {USB_IO_INPUT_SEL_OVERRIDE:true} \
--params {WDOGCONFIG_OVERRIDE:true} 
+-params {WDOGCONFIG_OVERRIDE:true}
 
-#Generating the System Builder component
+# DDR enabled via USE_MSS_DDR_SDR:1 in m3_sys.tcl
 generate_sb_component -component_name ${sysbld_name}
-
-#Close the System Builder component
 close_sb_component -component_name ${sysbld_name}
-
-# Exporting Component Description of m2s_creative_demo_sb to TCL done

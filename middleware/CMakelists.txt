@@ -54,7 +54,42 @@ set(SF2_LVGL_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/lvgl"      CACHE INTERNAL "LV
 set(SF2_LVGL_PORT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lvgl_port" CACHE INTERNAL "SmartFusion2 LVGL port directory")
 
 # ------------------------------------------------------------------------------
-# 4. Helper Function: sf2_target_use_lvgl(<APP_TARGET> [CONFIG_DIR <path>])
+# 4. Display & Touch Backend Selection (AC320007 / ILI9488 / maXTouch)
+# ------------------------------------------------------------------------------
+set(SF2_DISPLAY_BACKEND "hx8347d" CACHE STRING "Display backend: hx8347d or ili9488")
+set(SF2_TOUCH_BACKEND   "xpt2046" CACHE STRING "Touch backend: xpt2046 or maxtouch")
+set_property(CACHE SF2_DISPLAY_BACKEND PROPERTY STRINGS hx8347d ili9488)
+set_property(CACHE SF2_TOUCH_BACKEND   PROPERTY STRINGS xpt2046 maxtouch)
+
+set(_SF2_BOARD_INC_DIRS "")
+if(BOARD AND EXISTS "${CMAKE_SOURCE_DIR}/bsp/${BOARD}")
+    list(APPEND _SF2_BOARD_INC_DIRS "${CMAKE_SOURCE_DIR}/bsp/${BOARD}")
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/display_ili9488/ili9488.c")
+    add_library(display_ili9488 STATIC
+        display_ili9488/ili9488.c
+    )
+    target_include_directories(display_ili9488 PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/display_ili9488"
+        ${_SF2_BOARD_INC_DIRS}
+    )
+    target_link_libraries(display_ili9488 PUBLIC sf2_cpu_flags sf2_drivers)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/touch_maxtouch/maxtouch.c")
+    add_library(touch_maxtouch STATIC
+        touch_maxtouch/maxtouch.c
+    )
+    target_include_directories(touch_maxtouch PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/touch_maxtouch"
+        ${_SF2_BOARD_INC_DIRS}
+    )
+    target_link_libraries(touch_maxtouch PUBLIC sf2_cpu_flags sf2_drivers)
+endif()
+
+# ------------------------------------------------------------------------------
+# 5. Helper Function: sf2_target_use_lvgl(<APP_TARGET> [CONFIG_DIR <path>])
 # ------------------------------------------------------------------------------
 # Builds a dedicated `<APP_TARGET>_lvgl` static archive using the application's
 # private `lv_conf.h` and attaches the SmartFusion2 display, SysTick, and input
@@ -134,8 +169,35 @@ function(sf2_target_use_lvgl APP_TARGET)
         "${SF2_LVGL_PORT_DIR}/include"
     )
 
+    # Display backend selection
+    if(SF2_DISPLAY_BACKEND STREQUAL "ili9488" AND TARGET display_ili9488)
+        target_compile_definitions(${APP_TARGET} PRIVATE SF2_USE_DISPLAY_ILI9488)
+        target_link_libraries(${APP_TARGET} PRIVATE display_ili9488)
+    else()
+        if(SF2_DISPLAY_BACKEND STREQUAL "ili9488")
+            message(WARNING
+                "SF2_DISPLAY_BACKEND=ili9488 requested, but display_ili9488 sources were not found; falling back to hx8347d (lcd_touch).")
+        endif()
+        target_compile_definitions(${APP_TARGET} PRIVATE SF2_USE_DISPLAY_HX8347D)
+        target_link_libraries(${APP_TARGET} PRIVATE lcd_touch)
+    endif()
+
+    # Touch backend selection
+    if(SF2_TOUCH_BACKEND STREQUAL "maxtouch" AND TARGET touch_maxtouch)
+        target_compile_definitions(${APP_TARGET} PRIVATE SF2_USE_TOUCH_MAXTOUCH)
+        target_link_libraries(${APP_TARGET} PRIVATE touch_maxtouch)
+    else()
+        if(SF2_TOUCH_BACKEND STREQUAL "maxtouch")
+            message(WARNING
+                "SF2_TOUCH_BACKEND=maxtouch requested, but touch_maxtouch sources were not found; falling back to xpt2046 (lcd_touch).")
+        endif()
+        target_compile_definitions(${APP_TARGET} PRIVATE SF2_USE_TOUCH_XPT2046)
+        if(NOT SF2_DISPLAY_BACKEND STREQUAL "ili9488")
+            target_link_libraries(${APP_TARGET} PRIVATE lcd_touch)
+        endif()
+    endif()
+
     target_link_libraries(${APP_TARGET} PRIVATE
-        lcd_touch
         ${_LVGL_LIB}
     )
 endfunction()
